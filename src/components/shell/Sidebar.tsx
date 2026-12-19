@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Database, FolderTree, LayoutDashboard, Package, ShoppingBag, TicketPercent, Users, X } from 'lucide-react';
+import { BookOpen, FolderTree, LayoutDashboard, Package, ShoppingBag, TicketPercent, Users, X } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { closeSidebar } from '@/store/slices/uiSlice';
 
@@ -83,16 +83,23 @@ function Brand() {
   );
 }
 
-/** Where the data comes from: there is no backend in this build. */
-function Footer() {
+/** The user guide: the place to learn how the whole store works. */
+function Footer({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const active = isActive(pathname, '/guide');
   return (
     <div className="px-4 py-4 border-t border-line">
-      <div className="flex items-start gap-3 px-3 py-2.5 rounded-lg bg-canvas border border-line">
-        <Database className="w-[18px] h-[18px] mt-0.5 text-subtle shrink-0" strokeWidth={1.75} />
-        <p className="text-[13px] leading-snug text-muted">
-          Redux store, seeded from <span className="text-ink font-medium">ce_user_fe</span>. Changes stay in this browser.
-        </p>
-      </div>
+      <Link
+        href="/guide"
+        onClick={onNavigate}
+        aria-current={active ? 'page' : undefined}
+        className={`relative flex items-center gap-3 px-3 h-10 rounded-lg text-[15px] transition-colors ${
+          active ? 'bg-brand-soft text-ink font-medium' : 'text-muted hover:bg-line-soft hover:text-ink'
+        }`}
+      >
+        {active && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-accent" aria-hidden />}
+        <BookOpen className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-ink' : 'text-subtle'}`} strokeWidth={1.75} />
+        User guide
+      </Link>
     </div>
   );
 }
@@ -112,7 +119,7 @@ export function Sidebar() {
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-72 flex-col bg-white border-r border-line z-30">
         <Brand />
         <NavList pathname={pathname} />
-        <Footer />
+        <Footer pathname={pathname} />
       </aside>
 
       {isOpen && (
@@ -129,7 +136,7 @@ export function Sidebar() {
             </button>
             <Brand />
             <NavList pathname={pathname} onNavigate={() => dispatch(closeSidebar())} />
-            <Footer />
+            <Footer pathname={pathname} onNavigate={() => dispatch(closeSidebar())} />
           </aside>
         </div>
       )}

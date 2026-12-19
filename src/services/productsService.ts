@@ -29,7 +29,8 @@ export interface ProductFilters {
 }
 
 export interface VariantInput {
-  sku: string;
+  /** Optional: generated from the product name when empty. */
+  sku?: string;
   name: string;
   attributes?: Record<string, string>;
   price: Paise;
@@ -110,7 +111,8 @@ function checkProductFields(v: ReturnType<typeof validator>, f: Partial<ProductF
 
 function checkVariant(v: ReturnType<typeof validator>, input: Partial<VariantInput>, partial: boolean, prefix = '') {
   const field = (k: string) => (prefix ? `${prefix}.${k}` : k);
-  if (!partial || input.sku !== undefined) v.check(SKU_RE.test((input.sku ?? '').trim().toUpperCase()), field('sku'), 'SKU: 2–64 chars, letters, digits, - and _');
+  // Left empty, the SKU is generated (see suggestSku); a typed one must be well formed.
+  if (input.sku) v.check(SKU_RE.test(input.sku.trim().toUpperCase()), field('sku'), 'SKU: 2–64 chars, letters, digits, - and _');
   if (!partial || input.name !== undefined) {
     const name = input.name?.trim() ?? '';
     v.check(name.length >= 1 && name.length <= 100, field('name'), 'Variant name: 1–100 characters');
@@ -123,7 +125,7 @@ function checkVariant(v: ReturnType<typeof validator>, input: Partial<VariantInp
   }
 }
 
-const normalizeVariant = (productId: string, input: VariantInput, at: string): Variant => ({
+const normalizeVariant = (productId: string, input: VariantInput & { sku: string }, at: string): Variant => ({
   id: newId('v'),
   productId,
   sku: input.sku.trim().toUpperCase(),
@@ -136,6 +138,51 @@ const normalizeVariant = (productId: string, input: VariantInput, at: string): V
   createdAt: at,
   updatedAt: at,
 });
+
+// ─── automatic SKUs ───
+
+/** "Crochet Marigold Garland" → "EH-CROCHET-MARIGOLD": the store prefix and the first two words. */
+function skuStem(productName: string) {
+  const words = productName
+    .toUpperCase()
+    .normalize('NFKD')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.slice(0, 10));
+  return ['EH', ...(words.length ? words : ['ITEM'])].join('-');
+}
+
+/**
+ * The next free SKU for a product: EH-CROCHET-MARIGOLD-01, -02, …
+ * `reserved` holds SKUs already picked in the same save.
+ */
+export function suggestSku(productName: string, reserved: string[] = []): string {
+  const stem = skuStem(productName);
+  const taken = new Set([...db().variants.map((v) => v.sku), ...reserved]);
+  for (let n = 1; ; n++) {
+    const sku = `${stem}-${String(n).padStart(2, '0')}`;
+    if (!taken.has(sku)) return sku;
+  }
+}
+
+/** Suggested SKU for a new variant of an existing product. */
+export function suggestSkuFor(productId: string): string {
+  const p = db().products.find((x) => x.id === productId);
+  return suggestSku(p?.name ?? 'Item');
+}
+
+/** Fills in a SKU for every variant left without one. */
+function withSkus<T extends { sku?: string }>(productName: string, variants: T[]): (T & { sku: string })[] {
+  const picked: string[] = [];
+  return variants.map((v) => {
+    const typed = (v.sku ?? '').trim().toUpperCase();
+    const sku = typed || suggestSku(productName, picked);
+    picked.push(sku);
+    return { ...v, sku };
+  });
+}
 
 // ─── reads ───
 
@@ -197,7 +244,8 @@ export async function createProduct(input: CreateProductInput): Promise<ProductD
 
   assertCategory(input.categoryId);
   if (input.slug && slugTaken(input.slug)) throw conflict(`Slug "${input.slug}" is already used`, 'SLUG_TAKEN');
-  assertSkusFree(input.variants.map((x) => x.sku.trim().toUpperCase()));
+  const variants = withSkus(input.name.trim(), input.variants);
+  assertSkusFree(variants.map((x) => x.sku));
 
   const at = nowIso();
   const id = newId('p');
@@ -218,7 +266,7 @@ export async function createProduct(input: CreateProductInput): Promise<ProductD
   dispatch(
     productCreated({
       product,
-      variants: input.variants.map((x) => normalizeVariant(id, x, at)),
+      variants: variants.map((x) => normalizeVariant(id, x, at)),
       images: (input.images ?? []).map((img, i) => ({ id: newId('img'), productId: id, url: img.url, alt: img.alt ?? null, position: img.position ?? i })),
     }),
   );
@@ -263,9 +311,9 @@ export async function addVariant(productId: string, input: VariantInput): Promis
   checkVariant(v, input, false);
   v.done();
   const p = findProduct(productId);
-  const sku = input.sku.trim().toUpperCase();
-  assertSkusFree([sku]);
-  const variant = normalizeVariant(p.id, input, nowIso());
+  const [withSku] = withSkus(p.name, [input]);
+  assertSkusFree([withSku.sku]);
+  const variant = normalizeVariant(p.id, withSku, nowIso());
   dispatch(variantAdded(variant));
   return { ...variant, inStock: variant.stock > 0 };
 }
@@ -282,7 +330,7 @@ export async function updateVariant(productId: string, variantId: string, input:
     throw unprocessable('compareAtPrice must be greater than or equal to price', 'INVALID_COMPARE_AT_PRICE');
   }
   const changes: Partial<Variant> = { updatedAt: nowIso() };
-  if (input.sku !== undefined) {
+  if (input.sku) {
     changes.sku = input.sku.trim().toUpperCase();
     assertSkusFree([changes.sku], variantId);
   }

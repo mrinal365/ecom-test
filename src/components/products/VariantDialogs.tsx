@@ -9,7 +9,7 @@ import { formatAttributes, parseAttributes } from '@/lib/attributes';
 import { num, paiseToRupees, rupeesToPaise } from '@/lib/format';
 import type { Variant } from '@/lib/types';
 import { DomainError, errorMessage } from '@/lib/errors';
-import { addVariant, adjustStock, updateVariant } from '@/services/productsService';
+import { addVariant, adjustStock, suggestSkuFor, updateVariant } from '@/services/productsService';
 
 /** Add a variant, or edit one (SKU, name, prices, options, active). */
 export function VariantDialog({
@@ -47,7 +47,7 @@ export function VariantDialog({
     try {
       const body = {
         name: name.trim() || 'Default',
-        sku: sku.trim(),
+        sku: sku.trim() || undefined,
         price: pricePaise,
         compareAtPrice: comparePaise,
         attributes: parseAttributes(options) ?? {},
@@ -86,7 +86,14 @@ export function VariantDialog({
     >
       <form id="variant-form" onSubmit={submit} noValidate className="grid sm:grid-cols-2 gap-4">
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} placeholder="e.g. Large · Mustard" />
-        <TextField label="SKU" required value={sku} onChange={(e) => setSku(e.target.value.toUpperCase())} error={errors.sku} />
+        <TextField
+          label="SKU"
+          value={sku}
+          onChange={(e) => setSku(e.target.value.toUpperCase())}
+          error={errors.sku}
+          placeholder={variant ? variant.sku : suggestSkuFor(productId)}
+          hint={variant ? 'Leave as is to keep the current code.' : sku.trim() ? 'Your own code. It must not be used by another product.' : 'Made for you when you save. Type your own to change it.'}
+        />
         <TextField label="Price" required prefix="₹" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} error={errors.price} />
         <TextField
           label="Compare-at price"

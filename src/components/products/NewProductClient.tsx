@@ -14,7 +14,7 @@ import { parseAttributes } from '@/lib/attributes';
 import { rupeesToPaise } from '@/lib/format';
 import { DomainError, errorMessage } from '@/lib/errors';
 import { listCategories } from '@/services/categoriesService';
-import { createProduct } from '@/services/productsService';
+import { createProduct, suggestSku } from '@/services/productsService';
 import { EMPTY_DETAILS, ProductDetailsFields, type ProductDetailsValue } from './ProductDetailsFields';
 
 interface VariantRow {
@@ -86,6 +86,12 @@ export function NewProductClient() {
           .map((img, i) => ({ url: img.url.trim(), alt: img.alt.trim() || null, position: i })),
       });
       toast.success(`${product.name} created${product.status === 'draft' ? ' as a draft' : ''}`);
+      // Next keeps this page alive in the background after you leave it, so empty
+      // the form now: "New product" must open blank next time, not with this product.
+      setDetails(EMPTY_DETAILS);
+      setVariants([newVariant()]);
+      setImages([newImage()]);
+      setErrors({});
       router.push(`/products/${product.id}`);
     } catch (err) {
       if (err instanceof DomainError && err.code === 'VALIDATION_ERROR') {
@@ -100,6 +106,17 @@ export function NewProductClient() {
       setSaving(false);
     }
   };
+
+  // The SKU each variant will get if its box is left empty (same rule the store uses when saving).
+  const skuPreview: string[] = [];
+  {
+    const picked: string[] = [];
+    for (const v of variants) {
+      const sku = v.sku.trim() || suggestSku(details.name.trim() || 'Item', picked);
+      picked.push(sku);
+      skuPreview.push(sku);
+    }
+  }
 
   return (
     <form onSubmit={submit} noValidate>
@@ -169,11 +186,11 @@ export function NewProductClient() {
                   />
                   <TextField
                     label="SKU"
-                    required
                     value={v.sku}
                     onChange={(e) => updateVariant(v.key, { sku: e.target.value.toUpperCase() })}
                     error={errors[`variants.${i}.sku`]}
-                    placeholder="e.g. SUNFLOWER-KC-01"
+                    placeholder={details.name.trim() ? skuPreview[i] : 'Made from the product name'}
+                    hint={v.sku.trim() ? 'Your own code. It must not be used by another product.' : 'Made for you when you save. Type your own to change it.'}
                     className="sm:col-span-3"
                   />
                   <TextField

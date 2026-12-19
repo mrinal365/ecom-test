@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
-import { ChevronDown, LogOut, Menu, RotateCcw } from 'lucide-react';
+import { ChevronDown, LogOut, Menu } from 'lucide-react';
 import { initials } from '@/lib/format';
-import { logoutApi, resetDemoData } from '@/services/authService';
+import { logoutApi } from '@/services/authService';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { signedOut } from '@/store/slices/authSlice';
 import { openSidebar } from '@/store/slices/uiSlice';
@@ -17,6 +17,7 @@ const SECTIONS: [prefix: string, title: string][] = [
   ['/categories', 'Categories'],
   ['/coupons', 'Coupons'],
   ['/customers', 'Customers'],
+  ['/guide', 'User guide'],
 ];
 
 function sectionTitle(pathname: string) {
@@ -47,13 +48,6 @@ function UserMenu() {
   }, [open]);
 
   if (!user) return null;
-
-  const handleReset = () => {
-    setOpen(false);
-    if (!window.confirm('Put all orders, products, coupons and customers back to the ce_user_fe starting data? Your changes will be lost.')) return;
-    resetDemoData();
-    toast.success('Demo data reset.');
-  };
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -88,15 +82,6 @@ function UserMenu() {
             <p className="text-[14px] font-medium text-ink truncate">{user.name}</p>
             <p className="text-[12px] text-subtle truncate">{user.email}</p>
           </div>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={handleReset}
-            className="w-[calc(100%-12px)] flex items-center gap-3 mx-1.5 px-2.5 h-9 rounded-md text-[14px] text-muted hover:bg-line-soft hover:text-ink cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4 text-subtle" strokeWidth={1.75} />
-            Reset demo data
-          </button>
           <button
             role="menuitem"
             type="button"

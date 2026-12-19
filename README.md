@@ -38,4 +38,4 @@ store/persist.ts         saves the data to localStorage, so changes survive a re
 ```
 
 - The business rules match the backend's: legal status moves, courier scans advancing the order, stock returned and the payment refunded on cancel, unique SKUs, slugs, coupon codes and tracking numbers, and no demoting or blocking yourself. See `src/lib/rules.ts`.
-- **Reset demo data**, in the user menu at the top right, puts every table back to the seed.
+- To start over from the seed, clear the site data for localhost:3110 in the browser.
