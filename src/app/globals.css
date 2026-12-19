@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FAFAFA;
+  --foreground: #0A0A0A;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Black and white; walnut brown (accent) only where something needs to stand out. */
+@theme {
+  --color-canvas: #FAFAFA;
+  --color-card: #FFFFFF;
+  --color-ink: #0A0A0A;
+  --color-brand: #171717;
+  --color-brand-dark: #000000;
+  --color-brand-soft: #F2F2F2;
+  --color-accent: #5A340F;
+  --color-accent-soft: #F3ECE4;
+  --color-muted: #525252;
+  --color-subtle: #737373;
+  --color-eyebrow: #525252;
+  --color-line: #E7E7E7;
+  --color-line-strong: #D6D6D6;
+  --color-line-soft: #F3F3F3;
+  --color-danger: #B42318;
+  --color-danger-soft: #FEF3F2;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #171717;
+  color: #fff;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideRight {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.2s ease-out forwards;
+}
+
+.animate-slideRight {
+  animation: slideRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-popIn {
+  animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Tabular figures keep money columns aligned. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn,
+  .animate-slideRight,
+  .animate-popIn {
+    animation: none;
+  }
+}
